@@ -8,6 +8,8 @@ from hat_monotile.metatiles import (
     MetaTile,
     H_HAT, H1_HAT, T_HAT, P_HAT, F_HAT,
     H_INIT, T_INIT, P_INIT, F_INIT,
+    construct_patch,
+    construct_metatiles,
 )
 
 
@@ -105,3 +107,33 @@ class TestFInit:
 
     def test_width(self):
         assert F_INIT.width == 2
+
+
+class TestConstructPatch:
+    def test_construct_patch_has_29_children(self):
+        patch = construct_patch(H_INIT, T_INIT, P_INIT, F_INIT)
+        assert len(patch.children) == 29
+
+
+class TestConstructMetatiles:
+    def test_construct_metatiles_returns_four(self):
+        patch = construct_patch(H_INIT, T_INIT, P_INIT, F_INIT)
+        new_H, new_T, new_P, new_F = construct_metatiles(patch)
+        assert len(new_H.children) == 10
+        assert len(new_T.children) == 1
+        assert len(new_P.children) == 5
+        assert len(new_F.children) == 6
+
+    def test_construct_metatiles_new_h_has_6_vertex_outline(self):
+        patch = construct_patch(H_INIT, T_INIT, P_INIT, F_INIT)
+        new_H, _, _, _ = construct_metatiles(patch)
+        assert new_H.shape.shape[0] == 6
+
+    def test_two_levels_of_substitution(self):
+        """Verify we can apply substitution twice without errors."""
+        h, t, p, f = H_INIT, T_INIT, P_INIT, F_INIT
+        patch = construct_patch(h, t, p, f)
+        h2, t2, p2, f2 = construct_metatiles(patch)
+        patch2 = construct_patch(h2, t2, p2, f2)
+        h3, t3, p3, f3 = construct_metatiles(patch2)
+        assert len(h3.children) == 10
