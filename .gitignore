@@ -8,3 +8,8 @@ build/
 *.svg
 test_frames/
 showcase_frames/
+automata_zoo/
+automata_gifs/
+automata_gifs_frames/
+.superpowers/
+*.gif
