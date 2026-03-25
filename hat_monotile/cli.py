@@ -1,6 +1,13 @@
 """Command-line interface for hat-monotile."""
 import click
 from hat_monotile.tiling import generate_tiling
+from hat_monotile.adjacency import build_adjacency
+from hat_monotile.automata import (
+    init_random, init_by_index, step,
+    game_of_life_rule, majority_rule, make_cyclic_rule,
+)
+import os
+import colorsys
 from hat_monotile.coloring import (
     apply_coloring, color_by_label, color_by_orientation,
     color_by_depth, color_by_reflected, color_by_position,
@@ -38,8 +45,18 @@ def parse_color(s):
 @click.option("--no-clip", is_flag=True, help="Render all tiles, even outside canvas")
 @click.option("--allow-large", is_flag=True, help="Allow depth > 10")
 @click.option("-o", "--output", default="tiling.png", help="Output path")
+@click.option("--automata", "automata_rule", default=None,
+              type=click.Choice(["game_of_life", "majority", "cyclic"]),
+              help="Automata rule to run")
+@click.option("--steps", default=10, help="Number of automata steps")
+@click.option("--init-state", default="random",
+              type=click.Choice(["random", "index"]),
+              help="Initial state method")
+@click.option("--n-states", default=2, help="Number of automata states")
+@click.option("--frame-output", default=None, help="Directory for frame output")
 def main(depth, strategy_name, size, background, stroke_width, stroke_color,
-         seed, palette, dpi, no_clip, allow_large, output):
+         seed, palette, dpi, no_clip, allow_large, output,
+         automata_rule, steps, init_state, n_states, frame_output):
     """Generate an aperiodic hat monotile tiling."""
     if depth > 10 and not allow_large:
         raise click.UsageError("Depth > 10 may use excessive memory. Use --allow-large to proceed.")
@@ -57,6 +74,43 @@ def main(depth, strategy_name, size, background, stroke_width, stroke_color,
     click.echo(f"Generating tiling at depth {depth} (seed={seed})...")
     tiles = generate_tiling(depth=depth, seed=seed)
     click.echo(f"Generated {len(tiles)} tiles")
+
+    if automata_rule:
+        rules = {
+            "game_of_life": game_of_life_rule,
+            "majority": majority_rule,
+            "cyclic": make_cyclic_rule(n_states),
+        }
+        rule = rules[automata_rule]
+        click.echo("Building adjacency graph...")
+        adj = build_adjacency(tiles)
+
+        if init_state == "random":
+            state = init_random(len(tiles), n_states=n_states)
+        else:
+            state = init_by_index(len(tiles), n_states=n_states)
+
+        def state_colors(n):
+            return [
+                tuple(int(c * 255) for c in colorsys.hsv_to_rgb(i / n, 0.7, 0.9)) + (255,)
+                for i in range(n)
+            ]
+        palette_colors = state_colors(n_states)
+
+        out_dir = frame_output or os.path.dirname(output) or "."
+        if frame_output:
+            os.makedirs(frame_output, exist_ok=True)
+
+        for s in range(steps):
+            colored = [(t.vertices, palette_colors[state[t.id]], stroke_rgba) for t in tiles]
+            frame_path = os.path.join(out_dir, f"frame_{s:04d}.png")
+            render_pillow(colored, frame_path, width=w, height=h,
+                          background=bg, stroke_width=int(stroke_width))
+            click.echo(f"  Step {s}: saved {frame_path}")
+            state = step(state, adj, rule)
+
+        click.echo(f"Wrote {steps} frames to {out_dir}")
+        return
 
     click.echo(f"Applying coloring strategy: {strategy_name}")
     colored = apply_coloring(tiles, strategy, stroke=stroke_rgba, stroke_width=int(stroke_width))
