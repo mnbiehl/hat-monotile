@@ -39,3 +39,41 @@ def render_pillow(tiles, output_path, width=1920, height=1080,
                      outline=stroke if stroke_width > 0 else None,
                      width=stroke_width)
     img.save(output_path)
+
+def render_svg(tiles, output_path, width=1920, height=1080,
+               background=(255,255,255), stroke_width=1.0):
+    """Render tiles to SVG. Tiles can be 3-tuples (vertices, fill, stroke)
+    or 4-tuples (vertices, fill, stroke, metadata_dict)."""
+    if not tiles:
+        with open(output_path, "w") as f:
+            f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"></svg>')
+        return
+
+    base_tiles = [(t[0], t[1], t[2]) for t in tiles]
+    scale, offset_x, offset_y = _compute_viewport(base_tiles, width, height)
+
+    def rgba_to_css(c):
+        if len(c) == 4 and c[3] < 255:
+            return f"rgba({c[0]},{c[1]},{c[2]},{c[3]/255:.2f})"
+        return f"rgb({c[0]},{c[1]},{c[2]})"
+
+    lines = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
+        f'<rect width="100%" height="100%" fill="{rgba_to_css(background)}"/>',
+    ]
+
+    for tile_data in tiles:
+        vertices, fill, stroke = tile_data[0], tile_data[1], tile_data[2]
+        attrs = tile_data[3] if len(tile_data) > 3 else {}
+        pts = " ".join(f"{v[0]*scale+offset_x:.2f},{v[1]*scale+offset_y:.2f}" for v in vertices)
+        attr_str = " ".join(f'{k}="{v}"' for k, v in attrs.items())
+        if attr_str:
+            attr_str = " " + attr_str
+        stroke_attr = ""
+        if stroke_width > 0:
+            stroke_attr = f' stroke="{rgba_to_css(stroke)}" stroke-width="{stroke_width}"'
+        lines.append(f'<polygon points="{pts}" fill="{rgba_to_css(fill)}"{stroke_attr}{attr_str}/>')
+
+    lines.append("</svg>")
+    with open(output_path, "w") as f:
+        f.write("\n".join(lines))
