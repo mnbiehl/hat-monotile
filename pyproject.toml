@@ -1,0 +1,22 @@
+[project]
+name = "hat-monotile"
+version = "0.1.0"
+description = "Aperiodic hat monotile tiling generator with configurable coloring"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "pillow>=10.0",
+    "click>=8.0",
+]
+
+[project.optional-dependencies]
+cairo = ["pycairo>=1.24"]
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+hat-monotile = "hat_monotile.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+]
