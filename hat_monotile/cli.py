@@ -31,7 +31,14 @@ def parse_color(s):
         return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16), int(s[6:8], 16))
     raise click.BadParameter(f"Invalid color: #{s}")
 
-@click.command()
+@click.group(invoke_without_command=True)
+@click.pass_context
+def cli(ctx):
+    """Generate aperiodic hat monotile tilings."""
+    if ctx.invoked_subcommand is None:
+        ctx.invoke(render_cmd)
+
+@cli.command("render")
 @click.option("--depth", default=4, help="Substitution depth (default: 4)")
 @click.option("--color-by", "strategy_name", default="label",
               type=click.Choice(list(STRATEGIES.keys())), help="Coloring strategy")
@@ -54,7 +61,7 @@ def parse_color(s):
               help="Initial state method")
 @click.option("--n-states", default=2, help="Number of automata states")
 @click.option("--frame-output", default=None, help="Directory for frame output")
-def main(depth, strategy_name, size, background, stroke_width, stroke_color,
+def render_cmd(depth, strategy_name, size, background, stroke_width, stroke_color,
          seed, palette, dpi, no_clip, allow_large, output,
          automata_rule, steps, init_state, n_states, frame_output):
     """Generate an aperiodic hat monotile tiling."""
@@ -128,6 +135,76 @@ def main(depth, strategy_name, size, background, stroke_width, stroke_color,
         render_pillow(colored, output, width=w, height=h, background=bg, stroke_width=int(stroke_width))
 
     click.echo("Done!")
+
+@cli.command("manim")
+@click.option("--scene", default="tiling",
+              type=click.Choice(["tiling", "substitution", "automata", "growth", "colorwave"]),
+              help="Which animation scene to render")
+@click.option("--depth", default=3, help="Substitution depth (default: 3)")
+@click.option("--seed", default="H", type=click.Choice(["H", "T", "P", "F"]),
+              help="Starting metatile")
+@click.option("--color-by", "color_strategy", default="label",
+              type=click.Choice(["label", "orientation", "position", "depth", "reflected"]),
+              help="Coloring strategy (for tiling/growth scenes)")
+@click.option("--rule", default="cyclic",
+              type=click.Choice(["game_of_life", "majority", "cyclic"]),
+              help="Automata rule (for automata scene)")
+@click.option("--n-states", default=6, help="Number of automata states")
+@click.option("--steps", default=30, help="Automata evolution steps")
+@click.option("--quality", default="medium",
+              type=click.Choice(["low", "medium", "high", "fourk"]),
+              help="Render quality (low=480p, medium=720p, high=1080p, fourk=4K)")
+@click.option("--preview", is_flag=True, help="Open preview after rendering")
+@click.option("-o", "--output", default=None, help="Output file path")
+def manim_cmd(scene, depth, seed, color_strategy, rule, n_states, steps,
+              quality, preview, output):
+    """Render animated Manim visualizations of the hat tiling."""
+    try:
+        from manim import config as manim_config, tempconfig
+        from hat_monotile.manim_render import SCENES
+    except ImportError:
+        raise click.UsageError(
+            "Manim is required for animations. Install it with:\n"
+            "  pip install 'hat-monotile[manim]'  # or: pip install manim"
+        )
+
+    quality_map = {
+        "low": "low_quality",
+        "medium": "medium_quality",
+        "high": "high_quality",
+        "fourk": "fourk_quality",
+    }
+
+    scene_cls = SCENES[scene]
+    # Configure scene parameters via class attributes
+    scene_cls.depth = depth
+    scene_cls.seed = seed
+    scene_cls.color_strategy = color_strategy
+
+    if scene == "automata":
+        scene_cls.rule = rule
+        scene_cls.n_states = n_states
+        scene_cls.steps = steps
+
+    click.echo(f"Rendering Manim scene: {scene} (depth={depth}, seed={seed})")
+    click.echo(f"Quality: {quality} | Preview: {preview}")
+
+    with tempconfig({
+        "quality": quality_map[quality],
+        "preview": preview,
+        "disable_caching": True,
+    }):
+        if output:
+            manim_config.output_file = output
+        scene_instance = scene_cls()
+        scene_instance.render()
+
+    click.echo("Done! Video rendered successfully.")
+
+
+def main():
+    cli()
+
 
 if __name__ == "__main__":
     main()

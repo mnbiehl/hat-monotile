@@ -11,6 +11,7 @@ dependencies = [
 
 [project.optional-dependencies]
 cairo = ["pycairo>=1.24"]
+manim = ["manim>=0.18"]
 dev = ["pytest>=7.0"]
 
 [project.scripts]
